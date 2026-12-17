@@ -86,3 +86,23 @@ Enable Google Picker API and Google Drive API in Google Cloud; create a browser 
 - `POST /api/documents/:id/analyze`, `POST /api/documents/:id/decision`, `GET /api/versions/:id/file`
 
 Every document operation is scoped to the uploader or assigned Manager. Role checks run on the API, and file downloads use an authenticated route.
+
+## Android APK (Capacitor)
+
+The Android app packages the existing React frontend. It calls the existing API and does not require backend or database changes. Set `VITE_API_BASE_URL` to the deployed HTTPS API URL ending in `/api`. Use the frontend website’s URL only when that same host serves `/api/health`; a Supabase PostgreSQL connection string is not an API URL.
+
+1. Install Node.js 20+, Java 21, and Android Studio with Android SDK Platform 36 and Build Tools 36.
+2. In PowerShell, set the live deployment origin before building (do not include `/api`):
+
+   ```powershell
+   $env:VITE_API_BASE_URL = 'https://your-docmax-host.example/api'
+   npm ci
+   npm run android:debug
+   ```
+
+   If the API and frontend share a host, use the site’s HTTPS URL with `/api`. If the frontend is on Vercel and the API is hosted separately, use the API service’s HTTPS URL instead. The build checks that `<VITE_API_BASE_URL>/health` returns the DocMax API health response before packaging. Native requests use Capacitor’s HTTP bridge, which avoids WebView CORS restrictions while preserving the API and its existing bearer token authentication.
+
+3. The installable debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Install it on a connected device with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+4. To create a private release signing key once, run `keytool -genkeypair -v -keystore docmax-release.jks -keyalg RSA -keysize 4096 -validity 10000 -alias docmax`. Keep the keystore and passwords backed up and out of source control. Set `DOCMAX_KEYSTORE_PATH`, `DOCMAX_KEYSTORE_PASSWORD`, `DOCMAX_KEY_ALIAS`, and `DOCMAX_KEY_PASSWORD` in the build environment, then run `npm run android:release` for a signed APK. Without these values, the same command produces the unsigned release APK at `android/app/build/outputs/apk/release/app-release-unsigned.apk`.
+
+`VITE_API_BASE_URL` is embedded at build time. Web builds keep using their same-origin `/api` path. Android builds stop with a clear message if the HTTPS API URL is missing, rather than producing an APK that silently calls the WebView's localhost. Google Drive Picker settings, when needed, are also Vite build-time variables. Capacitor uses package ID `com.docmax.app`; change it before publishing if a different ID is required.
